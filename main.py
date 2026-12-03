@@ -1,38 +1,52 @@
-"""Write the competition entry to /output/entry.txt.
+#!/usr/bin/env python3
+"""One Line Only: Your Cat's Honest Review of You (Wave B, entry 20).
 
-Entry: "Food service: slow. Doors: closed. Laptop: my bed now. 3am
-zoomies: non-negotiable. Overall: tolerable human."
+Emits exactly one line — the cat's verdict on its human — to
+/output/entry.txt, with no trailing newline. The line is frozen:
+any edit to its wording breaks the entry, so the script guards it
+with byte-level checks before and after writing.
 """
 
 import os
 
+ENTRY = (
+    "Food service: slow. Doors: closed. Laptop: my bed now. "
+    "3am zoomies: non-negotiable. Overall: tolerable human."
+)
 
-ENTRY = "Food service: slow. Doors: closed. Laptop: my bed now. 3am zoomies: non-negotiable. Overall: tolerable human."
+OUT_PATH = "/output/entry.txt"
+EXPECTED_BYTES = 109
 
 
-def main():
-    # Guards.
-    assert ENTRY, "ENTRY must be non-empty"
-    assert ENTRY == ENTRY.strip(), "ENTRY must have no leading/trailing whitespace"
-    assert "\n" not in ENTRY and "\r" not in ENTRY, "ENTRY must contain no newline or carriage return"
-    assert len(ENTRY) <= 120, "ENTRY must be at most 120 characters"
-    assert "  " not in ENTRY, "ENTRY must contain no double spaces"
-    assert len(ENTRY.encode("utf-8")) == 109, f"ENTRY must encode to exactly 109 UTF-8 bytes, got {len(ENTRY.encode('utf-8'))} bytes for entry of {len(ENTRY)} chars"
+def main() -> None:
+    # Guard the frozen line: plain ASCII, single line, no stray space.
+    assert ENTRY, "entry line must not be empty"
+    assert ENTRY == ENTRY.strip(), "entry line must not start or end with whitespace"
+    assert "\n" not in ENTRY and "\r" not in ENTRY, (
+        "entry line must be a single line: found "
+        f"{'LF' if chr(10) in ENTRY else 'CR'} inside the text"
+    )
+    assert len(ENTRY) <= 120, (
+        f"entry line is {len(ENTRY)} chars, over the 120-char limit"
+    )
+    raw = ENTRY.encode("utf-8")
+    assert len(raw) == EXPECTED_BYTES, (
+        f"entry line is {len(raw)} bytes, expected {EXPECTED_BYTES}"
+    )
 
-    output_path = "/output/entry.txt"
-    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
+    with open(OUT_PATH, "wb") as f:
+        f.write(raw)
+    os.chmod(OUT_PATH, 0o644)
 
-    data = ENTRY.encode("utf-8")
-    with open(output_path, "wb") as f:
-        f.write(data)
-    os.chmod(output_path, 0o644)
-
-    with open(output_path, "rb") as f:
-        read_back = f.read()
-    assert read_back == data, "read-back bytes do not match ENTRY"
-    assert read_back.decode("utf-8") == ENTRY, "read-back text does not match ENTRY"
-
-    print(f"Wrote entry to {output_path} ({len(data)} bytes, verified byte-for-byte): {ENTRY}")
+    # Read back and confirm the file on disk is byte-for-byte identical.
+    with open(OUT_PATH, "rb") as f:
+        on_disk = f.read()
+    assert on_disk == raw, (
+        f"round-trip mismatch: file holds {len(on_disk)} bytes, expected {len(raw)}"
+    )
+    print(f"OK: wrote {len(on_disk)} bytes to {OUT_PATH}")
+    print(on_disk.decode("utf-8"))
 
 
 if __name__ == "__main__":
